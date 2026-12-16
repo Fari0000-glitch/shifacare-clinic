@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<!-- =====================================================================
+     ShifaCare Community Clinic — ICT-Based Digital Management System
+     ---------------------------------------------------------------------
+     FILE STRUCTURE
+       index.html  → page STRUCTURE (what is on the screen)
+       style.css   → page DESIGN   (colours, layout, responsiveness)
+       script.js   → page BEHAVIOUR (data, login, dashboards, security)
+       supabase.js → optional CLOUD DATABASE connection + SQL tables
+
+     This is a "Single Page Application" (SPA): there is only ONE html
+     page. JavaScript shows/hides sections and draws each dashboard,
+     so the app feels instant and also works offline.
+
+     ICONS: Phosphor Icons (https://phosphoricons.com), loaded from a CDN.
+     Usage:  <i class="ph ph-stethoscope"></i>   (regular outline)
+             <i class="ph-fill ph-star"></i>      (solid)
+
+     PHOTOS: Unsplash (https://unsplash.com), loaded by URL. If a photo
+     cannot load, onerror removes it and the CSS gradient (or the drawn
+     SVG portrait) behind it shows instead.
+     ===================================================================== -->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <!-- viewport tag = makes the layout responsive on mobile phones -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- SECURITY HEADERS (Content-Security-Policy, X-Frame-Options, etc.) are
+       sent by the web server when deployed — see vercel.json. -->
+  <meta name="description" content="ShifaCare Community Clinic — book verified specialists online, digital health records and clinic management.">
+  <title>ShifaCare Community Clinic</title>
+
+  <!-- Typography: Inter for all text -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Phosphor icons: regular line icons (fill is used only for the logo and rating stars) -->
+  <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
+  <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
+
+  <link rel="preconnect" href="https://images.unsplash.com">
+
+  <link rel="stylesheet" href="style.css">
+
+  <!-- Apply the saved theme BEFORE the page paints, so dark-mode users
+       never see a white flash. Falls back to the operating-system setting. -->
+  <script>
+    (function () {
+      var saved = null;
+      try { saved = localStorage.getItem("shifacare_theme"); } catch (e) {}
+      var prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+      document.documentElement.setAttribute("data-theme", saved || (prefersDark ? "dark" : "light"));
+    })();
+  </script>
+</head>
+<body>
+
+  <!-- ================================================================
+       PART 1: PUBLIC LANDING PAGE (visible before login)
+       ================================================================ -->
+  <div id="publicSite">
+
+    <!-- Contact bar: emergency number, address and hours -->
+    <div class="contact-bar">
+      <div class="container contact-bar-inner">
+        <a href="tel:9112" class="contact-emergency"><i class="ph ph-phone"></i>24/7 Clinic Emergency: <strong class="num">9112</strong></a>
+        <a href="tel:+924235550100"><i class="ph ph-calendar-blank"></i>Appointments <span class="num">042-3555-0100</span></a>
+        <span class="hide-sm"><i class="ph ph-map-pin"></i>Plot 21, Main Boulevard, Johar Town, Lahore</span>
+        <span class="hide-sm"><i class="ph ph-clock"></i>OPD Mon–Sat, 9:00 AM – 9:00 PM</span>
+      </div>
+    </div>
+
+    <!-- Navigation bar -->
+    <header class="navbar">
+      <div class="container nav-inner">
+        <a href="#home" class="brand">
+          <span class="brand-logo"><i class="ph-fill ph-first-aid"></i></span>
+          <span class="brand-text">ShifaCare<small>Community Clinic, Lahore</small></span>
+        </a>
+        <nav id="navLinks">
+          <a href="#doctors">Find a Doctor</a>
+          <a href="#departments">Departments</a>
+          <a href="#opd">Live OPD</a>
+          <a href="#visit">Visiting the Clinic</a>
+          <a href="#verify" onclick="event.preventDefault();openVerifyModal()">Verify a Document</a>
+          <button class="btn btn-light btn-sm" onclick="openLogin('patient')">Patient Portal</button>
+          <button class="btn btn-primary btn-sm" onclick="openLogin()">Staff Sign In</button>
+        </nav>
+        <div class="nav-tools">
+          <!-- Light / Dark theme switch (SVG icons; script.js fills them in) -->
+          <button class="theme-toggle" data-theme-toggle onclick="toggleTheme()" aria-label="Switch to dark theme"></button>
+          <button class="nav-toggle" aria-label="Open menu" onclick="toggleMobileNav()"><i class="ph ph-list"></i></button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Page header: outpatient booking search + sign-in for the 4 roles -->
+    <section class="page-header hero" id="home">
+      <div class="hero-photo" aria-hidden="true"><img src="https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?auto=format&amp;fit=crop&amp;w=1800&amp;h=800&amp;q=75" alt="" width="1800" height="800" onerror="this.remove()"></div>
+      <div class="container page-header-inner">
+        <div>
+          <p class="breadcrumb">Home <i class="ph ph-caret-right"></i> Outpatient Department</p>
+          <h1>Book an <span class="accent">Outpatient Consultation</span></h1>
+          <p class="lead">Search by specialty, doctor name or qualification (for example FRCS or UK trained). Each listing shows qualifications, PMDC registration, clinic timings and the consultation fee.</p>
+          <form class="search-bar" onsubmit="event.preventDefault();searchDoctors()" role="search">
+            <label class="sr-only" for="pubSpecialty">Specialty</label>
+            <select id="pubSpecialty" aria-label="Specialty"><!-- filled by script.js --></select>
+            <label class="sr-only" for="pubSearch">Doctor name, specialty or qualification</label>
+            <span class="search-input"><i class="ph ph-magnifying-glass"></i><input id="pubSearch" type="search" placeholder="Name, specialty, MRCP, UK, USA"></span>
+            <button class="btn btn-primary">Search</button>
+          </form>
+          <p class="tiny hero-note">For chest pain, breathing difficulty or heavy bleeding, do not book online. Come to Emergency or call <strong class="num">9112</strong>, 24 hours.</p>
+        </div>
+
+        <aside class="signin-panel" aria-labelledby="signinTitle">
+          <h2 id="signinTitle">Sign in</h2>
+          <div class="portal-grid">
+            <article class="portal-card">
+              <h3><i class="ph ph-user portal-icon"></i>Patients</h3>
+              <p>Appointments, prescriptions, lab reports, bills</p>
+              <div class="portal-actions"><button class="btn btn-light btn-sm" onclick="openLogin('patient')">Sign in</button>
+                <button class="btn btn-ghost btn-sm" onclick="demoLogin('patient')">Demo</button></div>
+            </article>
+            <article class="portal-card">
+              <h3><i class="ph ph-stethoscope portal-icon"></i>Doctors</h3>
+              <p>OPD queue, medical records, orders</p>
+              <div class="portal-actions"><button class="btn btn-light btn-sm" onclick="openLogin('doctor')">Sign in</button>
+                <button class="btn btn-ghost btn-sm" onclick="demoLogin('doctor')">Demo</button></div>
+            </article>
+            <article class="portal-card">
+              <h3><i class="ph ph-headset portal-icon"></i>Reception</h3>
+              <p>Registration, scheduling, billing</p>
+              <div class="portal-actions"><button class="btn btn-light btn-sm" onclick="openLogin('receptionist')">Sign in</button>
+                <button class="btn btn-ghost btn-sm" onclick="demoLogin('receptionist')">Demo</button></div>
+            </article>
+            <article class="portal-card">
+              <h3><i class="ph ph-shield-check portal-icon"></i>Administration</h3>
+              <p>Reports, inventory, audit log</p>
+              <div class="portal-actions"><button class="btn btn-light btn-sm" onclick="openLogin('admin')">Sign in</button>
+                <button class="btn btn-ghost btn-sm" onclick="demoLogin('admin')">Demo</button></div>
+            </article>
+          </div>
+          <p class="tiny muted">Staff accounts are issued by the clinic administrator. Each role sees only the records its work requires.</p>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Symptom finder + doctors directory (the finder filters the list below it) -->
+    <section class="section" id="doctors">
+      <div class="container">
+        <div class="section-head">
+          <h2>What do you need <span class="accent">help with?</span></h2>
+          <p class="muted">Choose a symptom to see the right department and doctors.</p>
+        </div>
+        <div class="symptom-grid" id="symptomGrid" role="group" aria-label="Symptoms"><!-- filled by script.js --></div>
+        <div id="symptomResult" aria-live="polite"></div>
+
+        <div class="section-head doctors-head">
+          <h2>Our <span class="accent">consultants</span></h2>
+          <p class="muted" id="publicCount"><!-- result count, filled by script.js --></p>
+        </div>
+        <div class="tabs-line" id="publicFilters" role="tablist" aria-label="Filter by specialty"><!-- filled by script.js --></div>
+        <div class="doctor-list" id="publicDoctors"></div>
+      </div>
+    </section>
+
+    <!-- Live OPD display: token numbers being called in each room -->
+    <section class="section section-alt" id="opd">
+      <div class="container">
+        <div class="section-head">
+          <h2><span class="accent">Live OPD</span> display</h2>
+          <button class="btn btn-light btn-sm" onclick="openOpdBoard()"><i class="ph ph-monitor"></i>Open waiting room screen</button>
+        </div>
+        <div class="opd-layout">
+          <div data-opd><!-- filled by script.js --></div>
+          <form class="opd-track" id="opdTrack" onsubmit="event.preventDefault();trackToken()">
+            <h3>Check your turn</h3>
+            <label>Doctor<select id="opdDoctor" onchange="trackToken(true)"></select></label>
+            <label>Your token number<input id="opdToken" type="number" min="1" max="999" inputmode="numeric" placeholder="e.g. 18"></label>
+            <button class="btn btn-primary btn-block">Check</button>
+            <p class="opd-answer" id="opdAnswer" aria-live="polite"></p>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- Departments -->
+    <section class="section" id="departments">
+      <div class="container">
+        <div class="section-head">
+          <h2><span class="accent">Departments</span> and OPD timings</h2>
+          <p class="muted">Walk-in patients are seen after booked appointments. Please bring your CNIC or B-Form.</p>
+        </div>
+        <div class="dept-cards">
+          <article class="dept-card">
+            <div class="dept-photo"><img src="https://images.unsplash.com/photo-1628348070889-cb656235b4eb?auto=format&amp;fit=crop&amp;w=640&amp;h=400&amp;q=75" alt="Gloved hands reading an ECG printout" width="640" height="400" loading="lazy" onerror="this.remove()"></div>
+            <div class="dept-body"><h3>Cardiology</h3><p>ECG, echocardiography and angiography.</p><p class="tiny muted">Mon–Sat, 9:00 AM – 2:00 PM</p><button class="link-btn" onclick="showSpecialty('Cardiologist')">See doctors<i class="ph ph-arrow-right"></i></button></div>
+          </article>
+          <article class="dept-card">
+            <div class="dept-photo"><img src="https://images.unsplash.com/photo-1632053002928-1919605ee6f7?auto=format&amp;fit=crop&amp;w=640&amp;h=400&amp;q=75" alt="A doctor examining a baby held by a parent" width="640" height="400" loading="lazy" onerror="this.remove()"></div>
+            <div class="dept-body"><h3>Paediatrics</h3><p>Child health, EPI vaccination and growth checks.</p><p class="tiny muted">Mon–Sat, 10:00 AM – 4:00 PM</p><button class="link-btn" onclick="showSpecialty('Pediatrician')">See doctors<i class="ph ph-arrow-right"></i></button></div>
+          </article>
+          <article class="dept-card">
+            <div class="dept-photo"><img src="https://images.unsplash.com/photo-1530497610245-94d3c16cda28?auto=format&amp;fit=crop&amp;w=640&amp;h=400&amp;q=75" alt="Hand X-ray films on a light box" width="640" height="400" loading="lazy" onerror="this.remove()"></div>
+            <div class="dept-body"><h3>Radiology</h3><p>X-ray, ultrasound, CT and MRI with a doctor&#39;s referral.</p><p class="tiny muted">Mon–Sat, 9:00 AM – 7:00 PM</p><a class="link-btn" href="tel:+924235550100">Call to book a scan<i class="ph ph-arrow-right"></i></a></div>
+          </article>
+          <article class="dept-card">
+            <div class="dept-photo"><img src="https://images.unsplash.com/photo-1554734867-bf3c00a49371?auto=format&amp;fit=crop&amp;w=640&amp;h=400&amp;q=75" alt="An ambulance driving at speed" width="640" height="400" loading="lazy" onerror="this.remove()"></div>
+            <div class="dept-body"><h3>Emergency</h3><p>Trauma, chest pain, breathing problems and ambulance.</p><p class="tiny muted">Open 24 hours, 7 days</p><a class="link-btn" href="tel:9112">Call 9112<i class="ph ph-arrow-right"></i></a></div>
+          </article>
+        </div>
+        <div class="table-wrap">
+          <table class="dept-table">
+            <thead><tr><th>Department</th><th>Services</th><th>Timings</th><th>Location</th></tr></thead>
+            <tbody>
+              <tr><td>Emergency</td><td>Trauma, chest pain, breathing problems, ambulance</td><td>Open 24 hours, 7 days</td><td>Ground floor, Gate 1</td></tr>
+              <tr><td>General Medicine</td><td>Fever, diabetes, blood pressure, check-ups</td><td>Mon–Sat, 9:00 AM – 5:00 PM</td><td>Ground floor, Block A</td></tr>
+              <tr><td>Cardiology</td><td>ECG, echocardiography, angiography</td><td>Mon–Sat, 9:00 AM – 2:00 PM</td><td>First floor, Block A</td></tr>
+              <tr><td>Paediatrics</td><td>Child health, EPI vaccination, growth monitoring</td><td>Mon–Sat, 10:00 AM – 4:00 PM</td><td>Ground floor, Block B</td></tr>
+              <tr><td>Dermatology</td><td>Skin allergy, eczema, acne</td><td>Tue–Sat, 2:00 PM – 5:00 PM</td><td>First floor, Block B</td></tr>
+              <tr><td>Obstetrics &amp; Gynaecology</td><td>Antenatal care, high-risk pregnancy, women's health</td><td>Mon–Sat, 10:00 AM – 2:00 PM</td><td>Second floor, Block B</td></tr>
+              <tr><td>General Surgery</td><td>Gallbladder, hernia, minor procedures</td><td>Mon–Sat, 2:00 PM – 6:00 PM</td><td>Second floor, OT complex</td></tr>
+              <tr><td>Laboratory</td><td>CBC, lipid profile, HbA1c, LFT, blood sugar</td><td>Daily, 8:00 AM – 8:00 PM</td><td>Ground floor, Block A</td></tr>
+              <tr><td>Radiology</td><td>X-ray, ultrasound, CT, MRI</td><td>Mon–Sat, 9:00 AM – 7:00 PM</td><td>Basement, Block A</td></tr>
+              <tr><td>Pharmacy</td><td>Prescription and over-the-counter medicines</td><td>Open 24 hours, 7 days</td><td>Ground floor, near Gate 1</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Visiting the clinic -->
+    <section class="section section-alt" id="visit">
+      <div class="container">
+        <div class="section-head"><h2>Visiting <span class="accent">the clinic</span></h2></div>
+        <div class="visit-grid">
+          <div>
+            <h3>Address</h3>
+            <p>ShifaCare Community Clinic<br>Plot 21, Main Boulevard, Johar Town<br>Lahore 54782</p>
+            <p class="muted tiny">Parking at Gate 2. Wheelchairs are available at reception.</p>
+          </div>
+          <div>
+            <h3>Telephone</h3>
+            <dl class="phone-list">
+              <dt>Emergency and ambulance (24/7)</dt><dd class="num">9112</dd>
+              <dt>Appointments</dt><dd class="num">042-3555-0100</dd>
+              <dt>WhatsApp</dt><dd class="num">0300-1234567</dd>
+            </dl>
+          </div>
+          <div>
+            <h3>Your records</h3>
+            <p>Prescriptions, lab reports, certificates and bills are available in the Patient Portal. Printed documents carry a QR code that can be checked under <a href="#verify" onclick="event.preventDefault();openVerifyModal()">Verify a Document</a>.</p>
+            <p class="muted tiny">Staff access to records is limited by role and every access is logged. CNIC numbers are masked on screen.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <div class="container footer-inner">
+        <span>© <span id="year"></span> ShifaCare Community Clinic, Lahore</span>
+        <span>24/7 Clinic Emergency: <a href="tel:9112"><strong class="num">9112</strong></a></span>
+        <span>ICT student project. Not a real medical provider. Photos from <a href="https://unsplash.com" target="_blank" rel="noopener">Unsplash</a>; the people shown are models, not the named doctors.</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ================================================================
+       PART 2: LOGIN MODAL  (4 roles + demo buttons)
+       ================================================================ -->
+  <div class="modal-backdrop" id="loginModal" onclick="if(event.target===this) closeLogin()">
+    <div class="modal login-modal" role="dialog" aria-labelledby="loginTitle">
+      <button class="modal-close" onclick="closeLogin()" aria-label="Close"><i class="ph ph-x"></i></button>
+      <div class="login-header">
+        <span class="brand-logo"><i class="ph-fill ph-first-aid"></i></span>
+        <h2 id="loginTitle">Sign in to ShifaCare</h2>
+        <p class="muted" id="loginHint">Choose your role and sign in.</p>
+      </div>
+
+      <!-- Role selector (segmented control) -->
+      <div class="role-tabs" id="roleTabs">
+        <button data-role="admin" class="active" onclick="selectLoginRole('admin')"><i class="ph ph-shield-check"></i>Admin</button>
+        <button data-role="doctor" onclick="selectLoginRole('doctor')"><i class="ph ph-stethoscope"></i>Doctor</button>
+        <button data-role="receptionist" onclick="selectLoginRole('receptionist')"><i class="ph ph-headset"></i>Reception</button>
+        <button data-role="patient" onclick="selectLoginRole('patient')"><i class="ph ph-user"></i>Patient</button>
+      </div>
+
+      <form id="loginForm" onsubmit="handleLogin(event)" autocomplete="on">
+        <label>Email address
+          <span class="input-icon"><i class="ph ph-envelope-simple"></i><input type="email" id="loginEmail" required placeholder="you@shifacare.pk"></span>
+        </label>
+        <label>Password
+          <span class="input-icon"><i class="ph ph-lock-simple"></i><input type="password" id="loginPassword" required minlength="6" placeholder="Enter your password"></span>
+        </label>
+        <p class="form-error" id="loginError"></p>
+        <button type="submit" class="btn btn-primary btn-block btn-lg">Sign in</button>
+      </form>
+
+      <div class="divider"><span>Demo accounts</span></div>
+      <div class="demo-grid">
+        <button class="demo-btn" onclick="demoLogin('admin')"><i class="ph ph-shield-check"></i><span>Admin<small>Reports and audit log</small></span></button>
+        <button class="demo-btn" onclick="demoLogin('doctor')"><i class="ph ph-stethoscope"></i><span>Doctor<small>OPD queue and records</small></span></button>
+        <button class="demo-btn" onclick="demoLogin('receptionist')"><i class="ph ph-headset"></i><span>Receptionist<small>Registration and billing</small></span></button>
+        <button class="demo-btn" onclick="demoLogin('patient')"><i class="ph ph-user"></i><span>Patient<small>Appointments and reports</small></span></button>
+      </div>
+      <p class="tiny muted center"><i class="ph ph-info"></i> Demo passwords: admin123 · doctor123 · reception123 · patient123</p>
+    </div>
+  </div>
+
+  <!-- ================================================================
+       PART 3: DASHBOARD APP SHELL (visible after login)
+       Sidebar tabs + main area are drawn by script.js per role (RBAC)
+       ================================================================ -->
+  <div id="appShell" class="hidden">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand sidebar-brand">
+        <span class="brand-logo"><i class="ph-fill ph-first-aid"></i></span>
+        <span class="brand-text">ShifaCare<small id="roleLabel">Dashboard</small></span>
+      </div>
+      <nav id="sideNav"><!-- tabs allowed for this role --></nav>
+      <div class="sidebar-foot">
+        <div class="session-note"><i class="ph ph-lock-key"></i><span>Secure session<small>Auto sign-out after 15 min idle</small></span></div>
+        <button class="btn btn-ghost btn-block" onclick="openOpdBoard()"><i class="ph ph-monitor"></i>Live OPD display</button>
+        <button class="btn btn-ghost btn-block" onclick="openVerifyModal()"><i class="ph ph-seal-check"></i>Verify document QR</button>
+        <button class="btn btn-ghost btn-block" onclick="goPublic()"><i class="ph ph-globe-simple"></i>Public website</button>
+        <button class="btn btn-ghost btn-block" onclick="resetDemoData()"><i class="ph ph-arrow-counter-clockwise"></i>Reset demo data</button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <button class="nav-toggle" onclick="toggleSidebar()" aria-label="Menu"><i class="ph ph-list"></i></button>
+        <h1 id="pageTitle">Dashboard</h1>
+        <div class="topbar-right">
+          <!-- Role switcher: segmented control for quick presentation switching -->
+          <div class="segmented" id="roleSwitch" role="tablist" aria-label="Switch role">
+            <button data-role="admin" onclick="demoLogin('admin')"><i class="ph ph-shield-check"></i><span>Admin</span></button>
+            <button data-role="doctor" onclick="demoLogin('doctor')"><i class="ph ph-stethoscope"></i><span>Doctor</span></button>
+            <button data-role="receptionist" onclick="demoLogin('receptionist')"><i class="ph ph-headset"></i><span>Receptionist</span></button>
+            <button data-role="patient" onclick="demoLogin('patient')"><i class="ph ph-user"></i><span>Patient</span></button>
+          </div>
+          <button class="theme-toggle" data-theme-toggle onclick="toggleTheme()" aria-label="Switch to dark theme"></button>
+          <div class="user-chip"><span class="avatar" id="userAvatar">A</span><div><strong id="userName">User</strong><small id="userRole">role</small></div></div>
+          <button class="btn btn-light btn-sm" onclick="logout()" title="Sign out"><i class="ph ph-sign-out"></i><span class="hide-sm">Sign out</span></button>
+        </div>
+      </header>
+      <div class="view-wrap" id="viewWrap">
+        <section id="view" class="view"><!-- the active dashboard tab is rendered here --></section>
+      </div>
+    </main>
+  </div>
+
+  <!-- Generic modal (forms, receipts, prescriptions) -->
+  <div class="modal-backdrop" id="genericModal" onclick="if(event.target===this) closeModal()">
+    <div class="modal" id="genericModalBox">
+      <button class="modal-close" onclick="closeModal()" aria-label="Close"><i class="ph ph-x"></i></button>
+      <div id="modalContent"></div>
+    </div>
+  </div>
+
+  <!-- Slide-over drawer (appointment booking) -->
+  <div class="drawer-backdrop" id="drawer" onclick="if(event.target===this) closeDrawer()">
+    <aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle" tabindex="-1">
+      <div id="drawerContent" class="drawer-content"></div>
+    </aside>
+  </div>
+
+  <!-- Toast notification area -->
+  <div id="toastArea" aria-live="polite"></div>
+
+  <!-- SCRIPTS: order matters. Supabase library (CDN, optional) → our config → main app -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- QR codes on ID cards, prescriptions and certificates (qrcodejs library) -->
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+  <script src="supabase.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
